@@ -2,27 +2,25 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\Cita;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreCitaRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
-{
-    return true;
-}
+    {
+        return true;
+    }
 
-public function rules(): array
-{
-    return [
-        'paciente' => 'required|string|max:100',
-        'fecha' => 'required|date',
-        'hora' => 'required',
-        'psicologo' => 'required|string|max:100',
-        'estado' => 'required|in:Pendiente,Confirmada,Cancelada'
-    ];
-}
+    public function rules(): array
+    {
+        return [
+            'alumno_id' => 'required|exists:alumnos,id',
+            'fecha'     => 'required|date|after_or_equal:today',
+            'hora'      => 'required|date_format:H:i',
+            'estado'    => ['required', Rule::in(Cita::ESTADOS)],
+            'motivo'    => 'nullable|string|max:1000',
+        ];
+    }
 }

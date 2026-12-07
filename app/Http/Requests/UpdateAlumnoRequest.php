@@ -2,34 +2,30 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\Alumno;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateAlumnoRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
-        $alumnoId = $this->route('alumno')->id ?? $this->route('alumno');
+        $alumno = $this->route('alumno');
+        $alumnoId = $alumno instanceof Alumno ? $alumno->id : $alumno;
 
         return [
-            'matricula'    => 'required|string|max:20|unique:alumnos,matricula,' . $alumnoId,
+            'matricula'    => ['required', 'string', 'max:20', Rule::unique('alumnos', 'matricula')->ignore($alumnoId)],
             'nombre'       => 'required|string|max:255',
+            'edad'         => 'required|integer|between:15,99',
             'carrera'      => 'required|string|max:150',
             'cuatrimestre' => 'required|string|max:50',
-            'ultimo_animo' => 'required|string|max:100',
+            'estado_civil' => ['required', Rule::in(Alumno::ESTADOS_CIVILES)],
+            'ultimo_animo' => ['nullable', Rule::in(array_keys(Alumno::ANIMOS))],
         ];
     }
 }

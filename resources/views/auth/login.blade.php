@@ -1,166 +1,69 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MenteSana - Iniciar Sesión</title>
-    <!-- Bootstrap 5 CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Google Fonts Roboto -->
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- Bootstrap Icons -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+@extends('layouts.app')
 
-    <style>
-        body {
-            font-family: 'Roboto', sans-serif;
-            background-color: #E2E8F0; /* Fondo gris suave como en tu imagen 2 */
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0;
-        }
-        .login-card {
-            background: #fff;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            padding: 40px;
-            width: 100%;
-            max-width: 400px;
-        }
-        .login-title {
-            color: #6c757d;
-            font-size: 1.1rem;
-            font-weight: 400;
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        .input-group-text {
-            background-color: #fff;
-            border-left: none;
-            color: #6c757d;
-        }
-        .form-control {
-            border-right: none;
-        }
-        .form-control:focus {
-            box-shadow: none;
-            border-color: #ced4da;
-        }
-        .btn-entrar {
-            background-color: #3b1c6b; /* Morado oscuro como tu imagen 2 */
-            color: white;
-            font-weight: 500;
-            padding: 10px;
-            border-radius: 4px;
-            border: none;
-        }
-        .btn-entrar:hover {
-            background-color: #2b1450;
-            color: white;
-        }
-        .forgot-password {
-            color: #0d6efd;
-            text-decoration: none;
-            font-size: 0.9rem;
-            display: inline-block;
-            margin-top: 15px;
-        }
-        .forgot-password:hover {
-            text-decoration: underline;
-        }
-    </style>
-</head>
-<body>
+@section('title', 'Iniciar sesión')
 
-    <div class="login-card">
-        <h3 class="login-title" id="tituloLogin">Inicia sesión como alumno</h3>
-
-        <form action="{{ route('login.post') }}" method="POST">
-            @csrf
-
-            <!-- Selector de Rol (Oculto visualmente, pero funcional para el backend) -->
-            <div class="mb-3 d-none">
-                <input type="radio" name="rol" id="rolAlumno" value="alumno" checked>
-                <input type="radio" name="rol" id="rolDocente" value="docente">
-            </div>
-            
-            <!-- Botones para cambiar de rol (opcional, para que sepas cómo cambia) -->
-            <div class="d-flex justify-content-center gap-3 mb-3">
-                <button type="button" class="btn btn-sm btn-outline-primary" onclick="cambiarRol('alumno')">Soy Alumno</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cambiarRol('docente')">Soy Docente</button>
+@section('content')
+    @php
+        // Si hubo error, abrimos la pestaña del formulario que lo provocó
+        if ($errors->has('clave_trabajador')) { $rol = 'psicologo'; }
+        elseif ($errors->has('matricula')) { $rol = 'alumno'; }
+    @endphp
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="text-center mb-4">
+                <div style="font-size: 2.8rem;">🧠</div>
+                <h2 class="fw-bold text-ms mb-1">¡Hola de nuevo!</h2>
+                <p class="text-muted">Elige cómo quieres entrar.</p>
             </div>
 
-            <!-- Campo de Usuario / Matrícula -->
-            <div class="mb-3">
-                <div class="input-group">
-                    <input type="text" name="identificador" class="form-control @error('identificador') is-invalid @enderror" id="identificador" value="{{ old('identificador') }}" placeholder="Usuario o Matrícula" required>
-                    <span class="input-group-text">
-    <i class="bi bi-person"></i>
-</span>
+            <div class="card card-ms">
+                <div class="card-body p-4">
+                    <ul class="nav nav-pills nav-fill mb-4 bg-ms-claro rounded-pill p-1" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill {{ $rol === 'alumno' ? 'active' : '' }}" data-bs-toggle="pill" data-bs-target="#tab-alumno" type="button">🎓 Alumno</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill {{ $rol === 'psicologo' ? 'active' : '' }}" data-bs-toggle="pill" data-bs-target="#tab-psicologo" type="button">🩺 Psicólogo</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- Alumno -->
+                        <div class="tab-pane fade {{ $rol === 'alumno' ? 'show active' : '' }}" id="tab-alumno">
+                            <form action="{{ route('login.alumno') }}" method="POST">
+                                @csrf
+                                <label class="form-label fw-medium" for="matricula">Matrícula</label>
+                                <input type="text" id="matricula" name="matricula" inputmode="numeric" autocomplete="username"
+                                       class="form-control form-control-lg @error('matricula') is-invalid @enderror"
+                                       value="{{ old('matricula') }}" placeholder="Ej. 2531126207" {{ $rol === 'alumno' ? 'autofocus' : '' }}>
+                                @error('matricula') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                <div class="form-text mb-3">Solo tu matrícula; tus datos se cargan solos.</div>
+                                <button type="submit" class="btn btn-ms btn-lg w-100">Entrar</button>
+                            </form>
+                            <p class="text-center small mt-3 mb-0">
+                                ¿Primera vez? <a href="{{ route('registro.alumno') }}" class="text-ms fw-medium">Regístrate aquí</a>
+                            </p>
+                        </div>
+
+                        <!-- Psicólogo -->
+                        <div class="tab-pane fade {{ $rol === 'psicologo' ? 'show active' : '' }}" id="tab-psicologo">
+                            <form action="{{ route('login.psicologo') }}" method="POST">
+                                @csrf
+                                <label class="form-label fw-medium" for="clave_trabajador">Clave de trabajador</label>
+                                <input type="text" id="clave_trabajador" name="clave_trabajador" autocomplete="username"
+                                       class="form-control form-control-lg @error('clave_trabajador') is-invalid @enderror"
+                                       value="{{ old('clave_trabajador') }}" placeholder="Ej. PSI-001" {{ $rol === 'psicologo' ? 'autofocus' : '' }}>
+                                @error('clave_trabajador') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                <div class="form-text mb-3">La clave que te asignó la universidad.</div>
+                                <button type="submit" class="btn btn-ms-oscuro btn-lg w-100">Entrar</button>
+                            </form>
+                            <p class="text-center small mt-3 mb-0">
+                                ¿Aún no tienes cuenta? <a href="{{ route('registro.psicologo') }}" class="text-ms fw-medium">Regístrate aquí</a>
+                            </p>
+                        </div>
+                    </div>
                 </div>
-                @error('identificador') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
             </div>
-
-           <!-- Campo de Contraseña con Icono de Ojo -->
-<div class="mb-4">
-    <div class="input-group">
-        <input type="password" name="password" class="form-control @error('password') is-invalid @enderror" id="password" placeholder="Password" required>
-        <button class="btn btn-outline-secondary" type="button" id="togglePassword" style="border-left: none; background-color: white;">
-            <i class="bi bi-eye" id="ojoIcon"></i>
-        </button>
+        </div>
     </div>
-    @error('password') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
-</div>
-
-            <!-- Botón de Entrar -->
-            <button type="submit" class="btn btn-entrar w-100">Entrar</button>
-
-            <!-- Enlace de Olvidé mi contraseña -->
-            <a href="#" class="forgot-password">Olvidé mi contraseña</a>
-        </form>
-    </div>
-
-    <script>
-    // 1. Script para mostrar/ocultar contraseña
-    document.getElementById('togglePassword').addEventListener('click', function() {
-        const passwordInput = document.getElementById('password');
-        const icon = document.getElementById('ojoIcon');
-        
-        if (passwordInput.type === 'password') {
-            passwordInput.type = 'text';
-            icon.classList.remove('bi-eye');
-            icon.classList.add('bi-eye-slash'); // Cambia a ojo tachado
-        } else {
-            passwordInput.type = 'password';
-            icon.classList.remove('bi-eye-slash');
-            icon.classList.add('bi-eye'); // Cambia a ojo normal
-        }
-    });
-
-    // 2. Script para cambiar el título y placeholder según el rol
-    function cambiarRol(rol) {
-        const titulo = document.getElementById('tituloLogin');
-        const identificador = document.getElementById('identificador');
-        const radioAlumno = document.getElementById('rolAlumno');
-        const radioDocente = document.getElementById('rolDocente');
-        const btnAlumno = document.querySelector('button[onclick="cambiarRol(\'alumno\')"]');
-        const btnDocente = document.querySelector('button[onclick="cambiarRol(\'docente\')"]');
-
-        if (rol === 'alumno') {
-            titulo.textContent = "Inicia sesión como alumno";
-            identificador.placeholder = "Matrícula (10 dígitos)";
-            radioAlumno.checked = true;
-            btnAlumno.className = "btn btn-sm btn-outline-primary";
-            btnDocente.className = "btn btn-sm btn-outline-secondary";
-        } else {
-            titulo.textContent = "Inicia sesión como docente";
-            identificador.placeholder = "ID de Docente";
-            radioDocente.checked = true;
-            btnDocente.className = "btn btn-sm btn-outline-primary";
-            btnAlumno.className = "btn btn-sm btn-outline-secondary";
-        }
-    }
-</script>
-</body>
-</html>
+@endsection

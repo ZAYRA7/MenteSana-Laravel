@@ -2,17 +2,32 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Alumno;
-use Illuminate\Http\Request;
 use App\Http\Requests\StoreAlumnoRequest;
 use App\Http\Requests\UpdateAlumnoRequest;
+use App\Models\Alumno;
+use Illuminate\Http\Request;
 
+/**
+ * CRUD de alumnos del lado del psicólogo (expedientes).
+ */
 class AlumnoController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $alumnos = Alumno::latest()->paginate(10);
-        return view('psicologo.alumnos.index', compact('alumnos'));
+        $buscar = trim((string) $request->query('buscar'));
+
+        $alumnos = Alumno::query()
+            ->when($buscar !== '', function ($q) use ($buscar) {
+                $like = '%'.mb_strtolower($buscar).'%';
+                $q->where(fn ($w) => $w->whereRaw('LOWER(nombre) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(matricula) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(carrera) LIKE ?', [$like]));
+            })
+            ->orderBy('nombre')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('psicologo.alumnos.index', compact('alumnos', 'buscar'));
     }
 
     public function create()
@@ -24,13 +39,17 @@ class AlumnoController extends Controller
     {
         Alumno::create($request->validated());
 
-        return redirect()->route('alumnos.index')
+        return redirect()->route('psicologo.alumnos.index')
             ->with('success', 'Alumno registrado exitosamente.');
     }
 
     public function show(Alumno $alumno)
     {
-        return view('psicologo.alumnos.show', compact('alumno'));
+        $citas = $alumno->citas()->with('psicologoAsignado')
+            ->orderByDesc('fecha')->orderByDesc('hora')
+            ->get();
+
+        return view('psicologo.alumnos.show', compact('alumno', 'citas'));
     }
 
     public function edit(Alumno $alumno)
@@ -42,7 +61,7 @@ class AlumnoController extends Controller
     {
         $alumno->update($request->validated());
 
-        return redirect()->route('alumnos.index')
+        return redirect()->route('psicologo.alumnos.index')
             ->with('success', 'Alumno actualizado correctamente.');
     }
 
@@ -50,7 +69,7 @@ class AlumnoController extends Controller
     {
         $alumno->delete();
 
-        return redirect()->route('alumnos.index')
+        return redirect()->route('psicologo.alumnos.index')
             ->with('success', 'Alumno eliminado correctamente.');
     }
 }

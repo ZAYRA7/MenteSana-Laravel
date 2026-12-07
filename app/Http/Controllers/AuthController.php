@@ -2,72 +2,147 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Alumno;
+use App\Models\Psicologo;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
-    // Mostrar el formulario de login
-    public function showLogin()
+    /** Página de bienvenida: "Soy alumno" / "Soy psicólogo". */
+    public function bienvenida(Request $request)
     {
-        return view('auth.login');
+        if ($redir = $this->redirigirSiYaEntro($request)) {
+            return $redir;
+        }
+
+        return view('auth.bienvenida');
     }
 
-    // Procesar el login
-    public function login(Request $request)
+    public function loginForm(Request $request)
     {
-        // 1. Validación básica de campos
-        $request->validate([
-            'rol' => 'required|in:alumno,docente',
-            'identificador' => 'required|string',
-            'password' => 'required|min:8',
-        ], [
-            'rol.required' => 'Debes seleccionar un rol.',
-            'identificador.required' => 'El identificador es obligatorio.',
-            'password.required' => 'La contraseña es obligatoria.',
-            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+        if ($redir = $this->redirigirSiYaEntro($request)) {
+            return $redir;
+        }
+
+        $rol = $request->query('rol') === 'psicologo' ? 'psicologo' : 'alumno';
+
+        return view('auth.login', compact('rol'));
+    }
+
+    public function loginAlumno(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'matricula' => 'required|string|max:20',
         ]);
 
-        // 2. Validación personalizada según el rol
-        if ($request->rol === 'alumno') {
-            // Matrícula institucional de 10 dígitos
-            if (!preg_match('/^[0-9]{10}$/', $request->identificador)) {
-                return back()->withErrors(['identificador' => 'La matrícula debe ser de 10 dígitos numéricos.'])->withInput();
-            }
-        } else if ($request->rol === 'docente') {
-            // ID de docente (mínimo 5 caracteres)
-            if (strlen($request->identificador) < 5) {
-                return back()->withErrors(['identificador' => 'El ID de docente no es válido.'])->withInput();
-            }
-        }
+        $alumno = Alumno::where('matricula', trim($datos['matricula']))->first();
 
-        // 3. LÓGICA: La contraseña debe ser igual al identificador
-        if ($request->password === $request->identificador) {
-            
-            // Guardamos la sesión del usuario
-            session([
-                'autenticado' => true,
-                'rol' => $request->rol,
-                'identificador' => $request->identificador
+        if (! $alumno) {
+            return back()->withInput()->withErrors([
+                'matricula' => 'No encontramos esa matrícula. ¿Ya te registraste?',
             ]);
-
-            // Redirigir según el rol
-            if ($request->rol === 'alumno') {
-                // Redirige a la tabla de alumnos de Karina
-                return redirect()->route('alumnos.index')->with('success', '¡Bienvenido Alumno!');
-            } else {
-                // Redirige a la tabla de citas (Docente/Psicólogo)
-                return redirect()->route('citas.index')->with('success', '¡Bienvenido Docente/Psicólogo!');
-            }
         }
 
-        // Si la contraseña no coincide con el identificador
-        return back()->withErrors(['password' => 'La contraseña debe ser igual a tu matrícula o ID.'])->withInput();
+        $this->iniciarSesion($request, 'alumno', $alumno->id);
+
+        return redirect()->route('alumno.inicio')->with('success', '¡Qué gusto verte, '.$alumno->primer_nombre.'!');
     }
 
-    // Cerrar sesión
-    public function logout()
+    public function loginPsicologo(Request $request): RedirectResponse
     {
-        session()->flush();
-        return redirect()->route('login')->with('success', 'Sesión cerrada correctamente.');
+        $datos = $request->validate([
+            'clave_trabajador' => 'required|string|max:30',
+        ]);
+
+        $psicologo = Psicologo::where('clave_trabajador', trim($datos['clave_trabajador']))->first();
+
+        if (! $psicologo) {
+            return redirect()->route('login', ['rol' => 'psicologo'])->withInput()->withErrors([
+                'clave_trabajador' => 'No encontramos esa clave de trabajador. ¿Ya te registraste?',
+            ]);
+        }
+
+        $this->iniciarSesion($request, 'psicologo', $psicologo->id);
+
+        return redirect()->route('psicologo.inicio')->with('success', 'Bienvenido(a) de nuevo, '.$psicologo->primer_nombre.'.');
+    }
+
+    public function registroAlumnoForm(Request $request)
+    {
+        if ($redir = $this->redirigirSiYaEntro($request)) {
+            return $redir;
+        }
+
+        return view('auth.registro-alumno');
+    }
+
+    public function registroAlumno(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'matricula'    => 'required|string|max:20|unique:alumnos,matricula',
+            'nombre'       => 'required|string|max:255',
+            'edad'         => 'required|integer|between:15,99',
+            'carrera'      => 'required|string|max:150',
+            'cuatrimestre' => 'required|string|max:50',
+            'estado_civil' => ['required', Rule::in(Alumno::ESTADOS_CIVILES)],
+        ], [
+            'matricula.unique' => 'Esa matrícula ya está registrada, mejor inicia sesión.',
+        ]);
+
+        $datos['matricula'] = trim($datos['matricula']);
+        $alumno = Alumno::create($datos);
+
+        $this->iniciarSesion($request, 'alumno', $alumno->id);
+
+        return redirect()->route('alumno.inicio')->with('success', '¡Bienvenido(a) a MenteSana, '.$alumno->primer_nombre.'! Tu cuenta quedó lista.');
+    }
+
+    public function registroPsicologoForm(Request $request)
+    {
+        if ($redir = $this->redirigirSiYaEntro($request)) {
+            return $redir;
+        }
+
+        return view('auth.registro-psicologo');
+    }
+
+    public function registroPsicologo(Request $request): RedirectResponse
+    {
+        $datos = $request->validate([
+            'nombre'           => 'required|string|max:255',
+            'clave_trabajador' => 'required|string|max:30|unique:psicologos,clave_trabajador',
+        ], [
+            'clave_trabajador.unique' => 'Esa clave ya está registrada, mejor inicia sesión.',
+        ]);
+
+        $datos['clave_trabajador'] = trim($datos['clave_trabajador']);
+        $psicologo = Psicologo::create($datos);
+
+        $this->iniciarSesion($request, 'psicologo', $psicologo->id);
+
+        return redirect()->route('psicologo.inicio')->with('success', 'Cuenta creada. ¡Bienvenido(a), '.$psicologo->primer_nombre.'!');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('bienvenida')->with('success', 'Cerraste sesión. ¡Cuídate mucho!');
+    }
+
+    private function iniciarSesion(Request $request, string $rol, int $id): void
+    {
+        $request->session()->regenerate();
+        $request->session()->put(['rol' => $rol, 'usuario_id' => $id]);
+    }
+
+    private function redirigirSiYaEntro(Request $request): ?RedirectResponse
+    {
+        $rol = $request->session()->get('rol');
+
+        return $rol ? redirect()->route($rol.'.inicio') : null;
     }
 }
